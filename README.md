@@ -2,11 +2,73 @@
 This implementation is ans official code on the paper [*Late Fusion-based Video Transformer for Facial Micro-expression Recognition*](https://www.mdpi.com/2076-3417/12/3/1169). In paper, we just validated one micro-facial dataset, SMIC. But we implemented our code to be able to expriment on the CASME2 and SAMM dataset for futher research.
 
 ## Requirements
-* Python 3.9.6
-* Pytorch 1.9.0
-* TorchVision 0.10.0
+The security update targets Python **3.12 or 3.13**, Pillow **13.0.0**,
+PyTorch **2.14.1**, and TorchVision **0.29.1**. Pillow 12.3.0 is affected by the
+October 2026 advisories and must not be used for this update. The original
+paper used Python 3.9.6 / PyTorch 1.9.0;
+the old CUDA 11.1 requirements contain known vulnerabilities and are no longer
+the supported installation. Exact numerical reproduction of the paper with the
+new stack has not been validated. See [the security review](SECURITY_REVIEW.md)
+for advisory sources, compatibility decisions, and the validation limits.
 
-Details are specified in `requirements.txt`. Use `pip install -r requirements.txt`. Please be careful to install the pytorch. We don't test all the version of pytorch. 
+Create a new virtual environment rather than upgrading an existing research
+environment:
+
+```sh
+python3.13 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+```
+
+Keep `requirements.txt` and `constraints.txt` together. The constraints preserve
+the transitive versions exercised by the CPU checks; re-resolve, test, and audit
+them when updating packages. The October 25 refresh also pins patched certifi,
+filelock, and setuptools versions after the full dependency audit found newly
+reported vulnerabilities in the previous environment.
+
+On Apple Silicon macOS 14 or newer, install from PyPI:
+
+```sh
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+For a CPU environment on Linux or Windows, install the CPU wheels first, then
+the remaining requirements (use the equivalent virtual-environment executable
+paths on Windows):
+
+```sh
+.venv/bin/python -m pip install torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+For NVIDIA training, choose the wheel index for the actual driver and GPU using
+the [official PyTorch installer](https://pytorch.org/get-started/locally/), install
+the same torch/torchvision versions first, then install `requirements.txt`.
+CUDA 11.1 wheels cannot be used with this stack. GPU and distributed training
+must be validated on the target system; `main.py` and `train.py` still require
+CUDA. Intel macOS and older operating systems are not covered by this setup.
+
+Only `opencv-python-headless` is installed because the code does not use OpenCV
+windows. Do not install another `opencv-*` wheel into this environment: they all
+provide the same `cv2` module. `facenet-pytorch==2.5.3` is intentional; its newer
+2.6.0 release forces vulnerable torch and Pillow versions. Albumentations 1.3.1
+retains the project's augmentation API and defaults.
+
+The CPU compatibility checks use synthetic inputs, small models, and bundled
+MTCNN weights; they do not download data or models:
+
+```sh
+MPLBACKEND=Agg MPLCONFIGDIR="$PWD/.mplconfig" XDG_CACHE_HOME="$PWD/.cache" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 .venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python main.py --help
+.venv/bin/python prepare.py --help
+```
+
+All repository checkpoint loaders explicitly use `weights_only=True` and load
+tensors on the CPU before the model moves to its device. Existing checkpoints
+must contain a `state_dict` of tensors and supported primitive metadata. Custom
+pickled objects are rejected; do not bypass the restriction with
+`weights_only=False` or add unverified globals. Obtain checkpoints from a trusted
+source and confirm their hash. Real historical checkpoints are not included in
+the repository and were not validated in the security update.
 
 
 ## Prepare for Learning

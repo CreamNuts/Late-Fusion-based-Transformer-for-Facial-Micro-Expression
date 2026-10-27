@@ -71,7 +71,7 @@ class Preprocess:
         self.detector = MTCNN(device=device)
         self.detector.eval()
         self.classifier = torch.nn.DataParallel(MobileNet_GDConv(136), device_ids=[device.index])
-        checkpoint = torch.load(ckp_dir)
+        checkpoint = torch.load(ckp_dir, map_location="cpu", weights_only=True)
         self.classifier.load_state_dict(checkpoint["state_dict"])
         self.classifier.to(device)
         self.classifier.eval()

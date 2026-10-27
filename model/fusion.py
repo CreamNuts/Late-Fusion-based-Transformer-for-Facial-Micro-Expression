@@ -32,7 +32,7 @@ class Fusion(nn.Module):
         return out
 
     def load_checkpoint(self, path=""):
-        checkpoint = torch.load(path)
+        checkpoint = torch.load(path, map_location="cpu", weights_only=True)
         backbone = {k: v for k, v in checkpoint["state_dict"].items() if "backbone" in k}
         self.load_state_dict(backbone, strict=False)
 

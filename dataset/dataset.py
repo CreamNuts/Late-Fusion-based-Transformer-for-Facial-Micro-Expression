@@ -176,19 +176,19 @@ class SMICMixIn:
             datadict[img_path.parent.name].append(str(img_path))
 
         # Make DataFrame
-        dataset = pd.DataFrame(columns=["Subject", "Paths", "Label"])
+        rows = []
         for key in datadict.keys():
             info = key.split("_")  # Ex) s12_ne_01
             if (sub := int(info[0][1:])) in subject:
                 datadict[key].sort()
-                dataset = dataset.append(
+                rows.append(
                     {
                         "Subject": sub,
                         "Paths": datadict[key],
                         "Label": str2int[info[1]],
                     },
-                    ignore_index=True,
                 )
+        dataset = pd.DataFrame(rows, columns=["Subject", "Paths", "Label"])
         dataset = dataset.sort_values(by="Subject").reset_index(drop=True)
         return dataset
 

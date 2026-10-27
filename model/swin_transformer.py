@@ -150,7 +150,7 @@ class WindowAttention3D(nn.Module):
         coords_d = torch.arange(self.window_size[0])
         coords_h = torch.arange(self.window_size[1])
         coords_w = torch.arange(self.window_size[2])
-        coords = torch.stack(torch.meshgrid(coords_d, coords_h, coords_w))  # 3, Wd, Wh, Ww
+        coords = torch.stack(torch.meshgrid(coords_d, coords_h, coords_w, indexing="ij"))  # 3, Wd, Wh, Ww
         coords_flatten = torch.flatten(coords, 1)  # 3, Wd*Wh*Ww
         # 3, Wd*Wh*Ww, Wd*Wh*Ww
         relative_coords = coords_flatten[:, :, None] - coords_flatten[:, None, :]
@@ -337,13 +337,13 @@ class SwinTransformerBlock3D(nn.Module):
 
         shortcut = x
         if self.use_checkpoint:
-            x = checkpoint.checkpoint(self.forward_part1, x, mask_matrix)
+            x = checkpoint.checkpoint(self.forward_part1, x, mask_matrix, use_reentrant=True)
         else:
             x = self.forward_part1(x, mask_matrix)
         x = shortcut + self.drop_path(x)
 
         if self.use_checkpoint:
-            x = x + checkpoint.checkpoint(self.forward_part2, x)
+            x = x + checkpoint.checkpoint(self.forward_part2, x, use_reentrant=True)
         else:
             x = x + self.forward_part2(x)
 
@@ -719,7 +719,7 @@ class Swin(nn.Module):
 
     def load_checkpoint(self, path="./weight/swin_base_patch244_window877_kinetics400_22k.pth"):
         print(f"Load weight from {path}")
-        checkpoint = torch.load(path)
+        checkpoint = torch.load(path, map_location="cpu", weights_only=True)
         backbone = {k: v for k, v in checkpoint["state_dict"].items() if "backbone" in k}
         self.load_state_dict(backbone, strict=False)
 
